@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register — PeerSkill</title>
+  <meta name="description" content="Create your Peer Skill Exchange account and start learning from peers." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container-sm">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="brand">⚡ PeerSkill</div>
+        <div class="tagline">Join your college's skill-sharing community</div>
+      </div>
+
+      <h1 style="font-size:1.4rem;font-weight:700;margin-bottom:24px;text-align:center;">Create your account</h1>
+
+      <div id="alert" class="alert alert-error" style="display:none;"></div>
+
+      <form id="registerForm">
+        <div class="form-group">
+          <label class="form-label" for="name">Full Name</label>
+          <input id="name" type="text" class="form-control" placeholder="Arjun Sharma" required autocomplete="name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="email">College Email</label>
+          <input id="email" type="email" class="form-control" placeholder="arjun@college.edu" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="department">Department</label>
+          <input id="department" type="text" class="form-control" placeholder="Computer Science" autocomplete="organization" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <input id="password" type="password" class="form-control" placeholder="Min. 6 characters" required autocomplete="new-password" minlength="6" />
+        </div>
+
+        <button id="submitBtn" type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:13px;">
+          Create Account
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a href="login.html">Log in</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    // Redirect if already authenticated
+    if (localStorage.getItem('token')) {
+      window.location.href = 'matches.html';
+    }
+
+    const form      = document.getElementById('registerForm');
+    const alertEl   = document.getElementById('alert');
+    const submitBtn = document.getElementById('submitBtn');
+
+    function showError(msg) {
+      alertEl.textContent = msg;
+      alertEl.style.display = 'block';
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertEl.style.display = 'none';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating account…';
+
+      const name       = document.getElementById('name').value.trim();
+      const email      = document.getElementById('email').value.trim();
+      const department = document.getElementById('department').value.trim();
+      const password   = document.getElementById('password').value;
+
+      const res = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password, department }),
+      });
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Create Account';
+
+      if (res && res.ok && res.data?.token) {
+        // Save auth data, then redirect to skill setup page
+        saveAuth(res.data);
+        window.location.href = 'setup.html';
+      } else {
+        showError(res?.data?.error || 'Registration failed. Please try again.');
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Requests — PeerSkill</title>
+  <meta name="description" content="View incoming session requests and track requests you've sent." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="matches.html" class="navbar-brand">
+      <span class="logo-icon">⚡</span> PeerSkill
+    </a>
+    <div class="navbar-links">
+      <a href="matches.html">Matches</a>
+      <a href="requests.html" class="active">Requests</a>
+      <a href="sessions.html">Sessions</a>
+      <a href="profile.html">Profile</a>
+    </div>
+    <div class="navbar-user">
+      <span id="userName"></span>
+      <button onclick="logout()" class="btn btn-ghost btn-sm">Log out</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h1 class="page-title">Requests</h1>
+    <p class="page-subtitle">Manage session requests you've received and sent.</p>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabInbox" onclick="switchTab('inbox')">📥 Inbox</button>
+      <button class="tab-btn" id="tabSent" onclick="switchTab('sent')">📤 Sent</button>
+    </div>
+
+    <!-- Inbox Tab -->
+    <div class="tab-panel active" id="panelInbox">
+      <div id="spinnerInbox" class="spinner"></div>
+      <div id="inboxList"></div>
+      <div id="inboxEmpty" class="empty-state" style="display:none;">
+        <span class="empty-icon">📭</span>
+        <p>No pending requests in your inbox.</p>
+      </div>
+    </div>
+
+    <!-- Sent Tab -->
+    <div class="tab-panel" id="panelSent">
+      <div id="spinnerSent" class="spinner" style="display:none;"></div>
+      <div id="sentList"></div>
+      <div id="sentEmpty" class="empty-state" style="display:none;">
+        <span class="empty-icon">📤</span>
+        <p>You haven't sent any requests yet. <a href="matches.html">Find a match</a> to get started.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('userName').textContent = getUser().name || '';
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.add('active');
+      document.getElementById(`panel${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.add('active');
+    }
+
+    /** Status badge html */
+    function statusBadge(status) {
+      const cls = { PENDING: 'badge-pending', ACCEPTED: 'badge-accepted', DECLINED: 'badge-declined' };
+      return `<span class="badge ${cls[status] || 'badge-pending'}">${status}</span>`;
+    }
+
+    function modeIcon(mode) {
+      return mode === 'ONLINE' ? '💻 Online' : '🤝 In-person';
+    }
+
+    /** Load inbox (PENDING requests received by me) */
+    async function loadInbox() {
+      const spinner = document.getElementById('spinnerInbox');
+      const list    = document.getElementById('inboxList');
+      const empty   = document.getElementById('inboxEmpty');
+
+      list.innerHTML = '';
+      spinner.style.display = 'block';
+
+      const res = await apiFetch('/api/requests/inbox');
+      spinner.style.display = 'none';
+
+      if (!res || !Array.isArray(res.data) || res.data.length === 0) {
+        empty.style.display = 'block';
+        return;
+      }
+
+      res.data.forEach(req => {
+        const row = document.createElement('div');
+        row.className = 'session-row';
+        row.id = `req-${req.id}`;
+        row.innerHTML = `
+          <div class="session-info">
+            <div class="session-partner">From: ${req.senderName}</div>
+            <div class="session-meta">
+              <strong>${req.topic}</strong> · ${modeIcon(req.mode)}
+              ${req.proposedTime ? ` · 🕐 ${req.proposedTime}` : ''}
+            </div>
+            ${req.message ? `<div class="session-meta" style="margin-top:6px;font-style:italic;">"${req.message}"</div>` : ''}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+            ${statusBadge(req.status)}
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-success btn-sm" onclick="respond(${req.id}, 'accept')">✓ Accept</button>
+              <button class="btn btn-danger btn-sm"  onclick="respond(${req.id}, 'decline')">✗ Decline</button>
+            </div>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    /** Load sent requests */
+    async function loadSent() {
+      const spinner = document.getElementById('spinnerSent');
+      const list    = document.getElementById('sentList');
+      const empty   = document.getElementById('sentEmpty');
+
+      list.innerHTML = '';
+      spinner.style.display = 'block';
+
+      const res = await apiFetch('/api/requests/sent');
+      spinner.style.display = 'none';
+
+      if (!res || !Array.isArray(res.data) || res.data.length === 0) {
+        empty.style.display = 'block';
+        return;
+      }
+
+      res.data.forEach(req => {
+        const row = document.createElement('div');
+        row.className = 'session-row';
+        row.innerHTML = `
+          <div class="session-info">
+            <div class="session-partner">To: ${req.receiverName}</div>
+            <div class="session-meta">
+              <strong>${req.topic}</strong> · ${modeIcon(req.mode)}
+              ${req.proposedTime ? ` · 🕐 ${req.proposedTime}` : ''}
+            </div>
+          </div>
+          <div>${statusBadge(req.status)}</div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    /** Accept or decline a request */
+    async function respond(id, action) {
+      const btn = event.target;
+      btn.disabled = true;
+      btn.textContent = '…';
+
+      const res = await apiFetch(`/api/requests/${id}/${action}`, { method: 'PUT' });
+
+      if (res && res.ok) {
+        // Remove the row and reload inbox
+        const row = document.getElementById(`req-${id}`);
+        if (row) {
+          row.style.opacity = '0';
+          row.style.transform = 'translateX(20px)';
+          row.style.transition = 'all .3s ease';
+          setTimeout(() => row.remove(), 300);
+        }
+        if (action === 'accept') {
+          // Briefly show a success note
+          const list = document.getElementById('inboxList');
+          const note = document.createElement('div');
+          note.className = 'alert alert-success';
+          note.textContent = '✅ Request accepted — session created! Check Sessions page.';
+          list.prepend(note);
+          setTimeout(() => note.remove(), 4000);
+        }
+      } else {
+        btn.disabled = false;
+        btn.textContent = action === 'accept' ? '✓ Accept' : '✗ Decline';
+        alert(res?.data?.error || 'Action failed. Please try again.');
+      }
+    }
+
+    loadInbox();
+    loadSent();
+  </script>
+</body>
+</html>

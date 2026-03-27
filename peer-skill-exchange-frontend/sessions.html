@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sessions — PeerSkill</title>
+  <meta name="description" content="View all your learning sessions and mark them as complete." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="matches.html" class="navbar-brand">
+      <span class="logo-icon">⚡</span> PeerSkill
+    </a>
+    <div class="navbar-links">
+      <a href="matches.html">Matches</a>
+      <a href="requests.html">Requests</a>
+      <a href="sessions.html" class="active">Sessions</a>
+      <a href="profile.html">Profile</a>
+    </div>
+    <div class="navbar-user">
+      <span id="userName"></span>
+      <button onclick="logout()" class="btn btn-ghost btn-sm">Log out</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h1 class="page-title">Your Sessions</h1>
+    <p class="page-subtitle">All confirmed learning sessions with your peers.</p>
+
+    <div id="spinner" class="spinner"></div>
+    <div id="sessionList"></div>
+    <div id="emptyState" class="empty-state" style="display:none;">
+      <span class="empty-icon">📅</span>
+      <p>No sessions yet. Accept a request or send one from <a href="matches.html">Matches</a>.</p>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('userName').textContent = getUser().name || '';
+
+    const spinner     = document.getElementById('spinner');
+    const sessionList = document.getElementById('sessionList');
+    const emptyState  = document.getElementById('emptyState');
+
+    function statusBadge(status) {
+      const cls = { SCHEDULED: 'badge-scheduled', COMPLETED: 'badge-completed' };
+      return `<span class="badge ${cls[status] || ''}">${status}</span>`;
+    }
+
+    async function loadSessions() {
+      spinner.style.display = 'block';
+
+      const res = await apiFetch('/api/sessions');
+      spinner.style.display = 'none';
+
+      if (!res || !Array.isArray(res.data) || res.data.length === 0) {
+        emptyState.style.display = 'block';
+        return;
+      }
+
+      res.data.forEach(session => {
+        const row = document.createElement('div');
+        row.className = 'session-row';
+        row.id = `session-${session.id}`;
+
+        const modeIcon = session.mode === 'ONLINE' ? '💻 Online' : '🤝 In-person';
+        const timeStr  = session.proposedTime ? ` · 🕐 ${session.proposedTime}` : '';
+
+        row.innerHTML = `
+          <div class="session-info">
+            <div class="session-partner">
+              With <strong>${session.partnerName}</strong>
+            </div>
+            <div class="session-meta">
+              ${session.topic} · ${modeIcon}${timeStr}
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;">
+            ${statusBadge(session.status)}
+            ${session.status === 'SCHEDULED'
+              ? `<button class="btn btn-success btn-sm" onclick="markComplete(${session.id})">✓ Mark Complete</button>`
+              : `<span style="font-size:.8rem;color:var(--text-muted);">Session done ✓</span>`
+            }
+          </div>
+        `;
+
+        sessionList.appendChild(row);
+      });
+    }
+
+    async function markComplete(id) {
+      const btn = event.target;
+      btn.disabled = true;
+      btn.textContent = '…';
+
+      const res = await apiFetch(`/api/sessions/${id}/complete`, { method: 'PUT' });
+
+      if (res && res.ok) {
+        // Animate the row and reload
+        const row = document.getElementById(`session-${id}`);
+        if (row) {
+          row.style.opacity = '0.5';
+          setTimeout(() => {
+            sessionList.innerHTML = '';
+            emptyState.style.display = 'none';
+            loadSessions();
+          }, 300);
+        }
+      } else {
+        btn.disabled = false;
+        btn.textContent = '✓ Mark Complete';
+        alert(res?.data?.error || 'Failed to mark session complete.');
+      }
+    }
+
+    loadSessions();
+  </script>
+</body>
+</html>

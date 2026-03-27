@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Profile — PeerSkill</title>
+  <meta name="description" content="View and edit your profile, skills, and availability on Peer Skill Exchange." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="matches.html" class="navbar-brand">
+      <span class="logo-icon">⚡</span> PeerSkill
+    </a>
+    <div class="navbar-links">
+      <a href="matches.html">Matches</a>
+      <a href="requests.html">Requests</a>
+      <a href="sessions.html">Sessions</a>
+      <a href="profile.html" class="active">Profile</a>
+    </div>
+    <div class="navbar-user">
+      <span id="userName"></span>
+      <button onclick="logout()" class="btn btn-danger btn-sm">Log out</button>
+    </div>
+  </nav>
+
+  <div class="container" style="max-width:680px;">
+    <div id="spinner" class="spinner"></div>
+    <div id="profileContent" style="display:none;">
+
+      <!-- Profile Header Card -->
+      <div class="card" style="margin-bottom:24px;">
+        <div style="display:flex;align-items:center;gap:20px;">
+          <div class="match-avatar" id="avatarEl" style="width:64px;height:64px;font-size:1.5rem;"></div>
+          <div style="flex:1;">
+            <div style="font-size:1.4rem;font-weight:800;" id="profileName"></div>
+            <div style="color:var(--text-muted);font-size:.9rem;" id="profileDept"></div>
+          </div>
+          <div>
+            <span class="badge badge-scheduled" id="availBadge"></span>
+          </div>
+        </div>
+        <div id="profileBio" style="margin-top:16px;color:var(--text-muted);font-size:.9rem;line-height:1.6;"></div>
+
+        <!-- Skills display -->
+        <div style="margin-top:20px;">
+          <div style="font-size:.85rem;font-weight:700;color:var(--text-muted);margin-bottom:8px;">CAN TEACH</div>
+          <div id="teachDisplay" class="pills-row"></div>
+        </div>
+        <div style="margin-top:16px;">
+          <div style="font-size:.85rem;font-weight:700;color:var(--text-muted);margin-bottom:8px;">WANT TO LEARN</div>
+          <div id="learnDisplay" class="pills-row"></div>
+        </div>
+      </div>
+
+      <!-- Edit Profile Card -->
+      <div class="card" style="margin-bottom:24px;">
+        <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:20px;">Edit Profile</h2>
+        <div id="profileAlert" class="alert" style="display:none;"></div>
+
+        <form id="profileForm">
+          <div class="form-group">
+            <label class="form-label" for="editDept">Department</label>
+            <input id="editDept" type="text" class="form-control" placeholder="Computer Science" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editBio">Bio</label>
+            <textarea id="editBio" class="form-control" rows="3" placeholder="Tell peers about yourself…"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editAvail">Availability</label>
+            <select id="editAvail" class="form-control">
+              <option value="BOTH">Both Weekdays &amp; Weekends</option>
+              <option value="WEEKDAYS">Weekdays Only</option>
+              <option value="WEEKENDS">Weekends Only</option>
+            </select>
+          </div>
+          <button id="saveProfileBtn" type="submit" class="btn btn-primary">Save Changes</button>
+        </form>
+      </div>
+
+      <!-- Edit Skills Card -->
+      <div class="card" style="margin-bottom:24px;">
+        <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:20px;">Update Skills</h2>
+        <div id="skillsAlert" class="alert" style="display:none;"></div>
+
+        <form id="skillsForm">
+          <div class="form-group">
+            <label class="form-label" for="editTeach">Skills I can teach</label>
+            <textarea id="editTeach" class="form-control" rows="2" placeholder="Python, Java, DSA, …"></textarea>
+            <div class="form-hint">Comma-separated</div>
+            <div id="teachPreview" class="pills-row" style="margin-top:8px;"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editLearn">Skills I want to learn</label>
+            <textarea id="editLearn" class="form-control" rows="2" placeholder="Figma, Public Speaking, …"></textarea>
+            <div class="form-hint">Comma-separated</div>
+            <div id="learnPreview" class="pills-row" style="margin-top:8px;"></div>
+          </div>
+          <button id="saveSkillsBtn" type="submit" class="btn btn-primary">Update Skills</button>
+        </form>
+      </div>
+
+    </div><!-- /profileContent -->
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    requireAuth();
+    const spinner = document.getElementById('spinner');
+    const content = document.getElementById('profileContent');
+
+    document.getElementById('userName').textContent = getUser().name || '';
+
+    /** Load profile and populate everything */
+    async function loadProfile() {
+      spinner.style.display = 'block';
+      const res = await apiFetch('/api/profile/me');
+      spinner.style.display = 'none';
+
+      if (!res || !res.ok) return;
+
+      const p = res.data;
+      content.style.display = 'block';
+
+      // Header
+      document.getElementById('profileName').textContent = p.name;
+      document.getElementById('profileDept').textContent = p.department || 'Student';
+      document.getElementById('profileBio').textContent  = p.bio || 'No bio yet — add one below!';
+      document.getElementById('availBadge').textContent  = formatAvail(p.availability);
+
+      // Avatar initials
+      const initials = p.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+      document.getElementById('avatarEl').textContent = initials;
+
+      // Skills display
+      document.getElementById('teachDisplay').innerHTML =
+        (p.teachSkills || []).map(s => `<span class="pill pill-indigo">${s}</span>`).join('') || '<span class="pill pill-gray">None added yet</span>';
+      document.getElementById('learnDisplay').innerHTML =
+        (p.learnSkills || []).map(s => `<span class="pill pill-green">${s}</span>`).join('') || '<span class="pill pill-gray">None added yet</span>';
+
+      // Prefill edit forms
+      document.getElementById('editDept').value  = p.department || '';
+      document.getElementById('editBio').value   = p.bio || '';
+      document.getElementById('editAvail').value = p.availability || 'BOTH';
+      document.getElementById('editTeach').value = (p.teachSkills || []).join(', ');
+      document.getElementById('editLearn').value = (p.learnSkills || []).join(', ');
+
+      // Trigger previews
+      triggerPreview('editTeach', 'teachPreview', 'pill-indigo');
+      triggerPreview('editLearn', 'learnPreview', 'pill-green');
+    }
+
+    function formatAvail(a) {
+      return { WEEKDAYS: 'Weekdays', WEEKENDS: 'Weekends', BOTH: 'Flexible' }[a] || a;
+    }
+
+    /** Live pill previews */
+    function triggerPreview(inputId, previewId, cls) {
+      const input = document.getElementById(inputId);
+      const prev  = document.getElementById(previewId);
+      const refresh = () => {
+        const skills = input.value.split(',').map(s => s.trim()).filter(Boolean);
+        prev.innerHTML = skills.map(s => `<span class="pill ${cls}">${s}</span>`).join('');
+      };
+      input.addEventListener('input', refresh);
+      refresh(); // run once on load
+    }
+
+    triggerPreview('editTeach', 'teachPreview', 'pill-indigo');
+    triggerPreview('editLearn', 'learnPreview', 'pill-green');
+
+    function showAlert(elId, msg, type = 'success') {
+      const el = document.getElementById(elId);
+      el.textContent = msg;
+      el.className = `alert alert-${type}`;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    /** Save profile info */
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('saveProfileBtn');
+      btn.disabled = true; btn.textContent = 'Saving…';
+
+      const res = await apiFetch('/api/profile/me', {
+        method: 'PUT',
+        body: JSON.stringify({
+          department:   document.getElementById('editDept').value.trim(),
+          bio:          document.getElementById('editBio').value.trim(),
+          availability: document.getElementById('editAvail').value,
+        }),
+      });
+
+      btn.disabled = false; btn.textContent = 'Save Changes';
+      if (res && res.ok) {
+        showAlert('profileAlert', '✅ Profile updated!', 'success');
+        loadProfile(); // refresh display
+      } else {
+        showAlert('profileAlert', res?.data?.error || 'Update failed.', 'error');
+      }
+    });
+
+    /** Save skills */
+    document.getElementById('skillsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('saveSkillsBtn');
+      btn.disabled = true; btn.textContent = 'Saving…';
+
+      const teachSkills = document.getElementById('editTeach').value.split(',').map(s => s.trim()).filter(Boolean);
+      const learnSkills = document.getElementById('editLearn').value.split(',').map(s => s.trim()).filter(Boolean);
+
+      const res = await apiFetch('/api/profile/skills', {
+        method: 'POST',
+        body: JSON.stringify({ teachSkills, learnSkills }),
+      });
+
+      btn.disabled = false; btn.textContent = 'Update Skills';
+      if (res && res.ok) {
+        showAlert('skillsAlert', '✅ Skills updated! New matches will reflect this.', 'success');
+        loadProfile();
+      } else {
+        showAlert('skillsAlert', res?.data?.error || 'Update failed.', 'error');
+      }
+    });
+
+    loadProfile();
+  </script>
+</body>
+</html>

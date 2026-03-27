@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Find Matches — PeerSkill</title>
+  <meta name="description" content="Discover peers who can teach you the skills you want to learn." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="matches.html" class="navbar-brand">
+      <span class="logo-icon">⚡</span> PeerSkill
+    </a>
+    <div class="navbar-links">
+      <a href="matches.html" class="active" id="nav-matches">Matches</a>
+      <a href="requests.html" id="nav-requests">Requests</a>
+      <a href="sessions.html" id="nav-sessions">Sessions</a>
+      <a href="profile.html" id="nav-profile">Profile</a>
+    </div>
+    <div class="navbar-user">
+      <span id="userName"></span>
+      <button onclick="logout()" class="btn btn-ghost btn-sm">Log out</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h1 class="page-title">Your Matches</h1>
+    <p class="page-subtitle" id="subtitle">Finding peers who can teach what you want to learn…</p>
+
+    <!-- Match Cards Grid -->
+    <div id="matchGrid" class="card-grid"></div>
+
+    <!-- Loading spinner -->
+    <div id="spinner" class="spinner"></div>
+
+    <!-- Empty state -->
+    <div id="emptyState" class="empty-state" style="display:none;">
+      <span class="empty-icon">🔍</span>
+      <p><strong>No matches yet.</strong></p>
+      <p style="margin-top:8px;">Update your <a href="profile.html">learn skills</a> to find peers who can help you.</p>
+    </div>
+  </div>
+
+  <!-- Send Request Modal -->
+  <div class="modal-overlay" id="requestModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Send Session Request</span>
+        <button class="modal-close" onclick="closeModal()">×</button>
+      </div>
+      <div id="modalAlert" class="alert alert-error" style="display:none;"></div>
+      <form id="requestForm">
+        <input type="hidden" id="receiverId" />
+        <div class="form-group">
+          <label class="form-label">To</label>
+          <input id="receiverName" type="text" class="form-control" disabled style="background:var(--bg);" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="topic">Topic / Skill</label>
+          <input id="topic" type="text" class="form-control" placeholder="e.g. Python basics, Figma prototypes" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="mode">Session Mode</label>
+          <select id="mode" class="form-control">
+            <option value="ONLINE">Online (Zoom / Meet / Discord)</option>
+            <option value="OFFLINE">Offline (Meet in person)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="proposedTime">Proposed Time</label>
+          <input id="proposedTime" type="text" class="form-control" placeholder="e.g. Saturday 3pm, Any weekday evening" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="message">Message (optional)</label>
+          <textarea id="message" class="form-control" rows="3" placeholder="Hi! I'd love to learn Figma from you…"></textarea>
+        </div>
+        <div style="display:flex;gap:12px;margin-top:8px;">
+          <button type="button" onclick="closeModal()" class="btn btn-ghost" style="flex:1;justify-content:center;">Cancel</button>
+          <button id="sendBtn" type="submit" class="btn btn-primary" style="flex:1;justify-content:center;">Send Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('userName').textContent = getUser().name || '';
+
+    const matchGrid  = document.getElementById('matchGrid');
+    const spinner    = document.getElementById('spinner');
+    const emptyState = document.getElementById('emptyState');
+    const subtitle   = document.getElementById('subtitle');
+
+    /** Load and render match cards */
+    async function loadMatches() {
+      spinner.style.display = 'block';
+      matchGrid.innerHTML = '';
+
+      const res = await apiFetch('/api/matches');
+      spinner.style.display = 'none';
+
+      if (!res || !res.ok || !Array.isArray(res.data)) {
+        subtitle.textContent = 'Failed to load matches.';
+        return;
+      }
+
+      const matches = res.data;
+
+      if (matches.length === 0) {
+        emptyState.style.display = 'block';
+        subtitle.textContent = 'No matches found yet.';
+        return;
+      }
+
+      subtitle.textContent = `Found ${matches.length} peer${matches.length !== 1 ? 's' : ''} who can teach what you want to learn`;
+
+      matches.forEach(m => {
+        const card = document.createElement('div');
+        card.className = 'match-card';
+
+        // Initials avatar
+        const initials = m.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+
+        // Matching skills as green pills
+        const skillPills = (m.matchingSkills || [])
+          .map(s => `<span class="pill pill-green">${s}</span>`)
+          .join('');
+
+        card.innerHTML = `
+          <div class="match-card-header">
+            <div style="display:flex;gap:12px;align-items:center;">
+              <div class="match-avatar">${initials}</div>
+              <div>
+                <div class="match-name">${m.name}</div>
+                <div class="match-dept">${m.department || 'Student'} · ${formatAvailability(m.availability)}</div>
+              </div>
+            </div>
+            <span class="match-badge">${m.matchCount} match${m.matchCount !== 1 ? 'es' : ''}</span>
+          </div>
+
+          ${m.bio ? `<div class="match-bio">${m.bio}</div>` : ''}
+
+          <div>
+            <div style="font-size:.8rem;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Can teach you:</div>
+            <div class="pills-row">${skillPills}</div>
+          </div>
+
+          <button class="btn btn-primary" style="margin-top:4px;"
+            onclick="openModal(${m.id}, '${escapeHtml(m.name)}', '${escapeHtml((m.matchingSkills || [])[0] || '')}')">
+            Send Request
+          </button>
+        `;
+
+        matchGrid.appendChild(card);
+      });
+    }
+
+    function formatAvailability(a) {
+      const map = { WEEKDAYS: 'Weekdays', WEEKENDS: 'Weekends', BOTH: 'Flexible' };
+      return map[a] || a;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    // ---- Modal ----
+    function openModal(id, name, defaultTopic) {
+      document.getElementById('receiverId').value   = id;
+      document.getElementById('receiverName').value = name;
+      document.getElementById('topic').value        = defaultTopic || '';
+      document.getElementById('message').value      = '';
+      document.getElementById('proposedTime').value = '';
+      document.getElementById('modalAlert').style.display = 'none';
+      document.getElementById('requestModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('requestModal').classList.remove('active');
+    }
+
+    // Close modal on overlay click
+    document.getElementById('requestModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeModal();
+    });
+
+    // Submit request form
+    document.getElementById('requestForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const modalAlert = document.getElementById('modalAlert');
+      modalAlert.style.display = 'none';
+
+      const sendBtn = document.getElementById('sendBtn');
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Sending…';
+
+      const payload = {
+        receiverId:   parseInt(document.getElementById('receiverId').value),
+        topic:        document.getElementById('topic').value.trim(),
+        mode:         document.getElementById('mode').value,
+        proposedTime: document.getElementById('proposedTime').value.trim(),
+        message:      document.getElementById('message').value.trim(),
+      };
+
+      const res = await apiFetch('/api/requests', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'Send Request';
+
+      if (res && res.ok) {
+        closeModal();
+        // Brief success feedback
+        subtitle.innerHTML = `✅ Request sent to <b>${document.getElementById('receiverName').value}</b>! Check <a href="requests.html">Requests</a> for updates.`;
+      } else {
+        modalAlert.textContent = res?.data?.error || 'Failed to send request.';
+        modalAlert.style.display = 'block';
+      }
+    });
+
+    loadMatches();
+  </script>
+</body>
+</html>

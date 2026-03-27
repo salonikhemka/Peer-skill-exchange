@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peer Skill Exchange — Learn from your peers, for free</title>
+  <meta name="description" content="Connect with college peers who can teach you new skills in exchange for yours. No money, just knowledge sharing." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="navbar">
+    <a href="index.html" class="navbar-brand">
+      <span class="logo-icon">⚡</span> PeerSkill
+    </a>
+    <div style="display:flex;gap:12px;">
+      <a href="login.html" class="btn btn-ghost btn-sm">Log In</a>
+      <a href="register.html" class="btn btn-primary btn-sm">Get Started</a>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <h1>Learn from peers.<br>Teach what you know.</h1>
+    <p>Every student has skills others want. Peer Skill Exchange connects you with classmates for free knowledge-sharing sessions.</p>
+    <div class="hero-buttons">
+      <a href="register.html" class="btn btn-white btn-lg">Join Free</a>
+      <a href="login.html" class="btn btn-outline-white btn-lg">Sign In</a>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features">
+    <div style="text-align:center;margin-bottom:48px;">
+      <h2 style="font-size:1.75rem;font-weight:800;">Why Peer Skill Exchange?</h2>
+      <p style="color:var(--text-muted);margin-top:8px;">Because the best teachers are sitting next to you in class.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🔍</div>
+        <h3>Smart Matching</h3>
+        <p>We find students whose skills fill your gaps — sorted by how well you match.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💬</div>
+        <h3>Easy Requests</h3>
+        <p>Send a session request in seconds. Pick topic, time, and online or offline.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔄</div>
+        <h3>Two-Way Learning</h3>
+        <p>You teach Python, they teach you Figma. Knowledge goes both ways.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🎓</div>
+        <h3>100% Free</h3>
+        <p>No money changes hands. Just students helping students grow.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section style="background:var(--indigo-light);padding:64px 24px;text-align:center;">
+    <h2 style="font-size:1.5rem;font-weight:800;color:var(--indigo-dark);margin-bottom:12px;">Ready to exchange skills?</h2>
+    <p style="color:var(--text-muted);margin-bottom:24px;">Join hundreds of students already teaching and learning together.</p>
+    <a href="register.html" class="btn btn-primary btn-lg">Create Your Profile</a>
+  </section>
+
+  <footer style="text-align:center;padding:24px;color:var(--text-muted);font-size:.85rem;border-top:1px solid var(--border);">
+    © 2024 Peer Skill Exchange — Built for college students, by college students
+  </footer>
+
+  <script>
+    // If already logged in, redirect to matches
+    if (localStorage.getItem('token')) {
+      window.location.href = 'matches.html';
+    }
+  </script>
+</body>
+</html>

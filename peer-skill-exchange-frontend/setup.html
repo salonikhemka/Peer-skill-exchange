@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Setup Profile — PeerSkill</title>
+  <meta name="description" content="Set up your skill profile — what you can teach and what you want to learn." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="index.html" class="navbar-brand">
+      <span class="logo-icon">⚡</span> PeerSkill
+    </a>
+    <div class="navbar-user">
+      <span id="userName"></span>
+    </div>
+  </nav>
+
+  <div class="container-sm">
+    <div style="text-align:center;margin:32px 0 24px;">
+      <h1 class="page-title">Set Up Your Skills</h1>
+      <p class="page-subtitle">Tell us what you can teach and what you want to learn. You can change this any time from your profile.</p>
+    </div>
+
+    <div class="auth-card">
+      <div id="alert" class="alert" style="display:none;"></div>
+
+      <form id="skillForm">
+        <!-- TEACH SKILLS -->
+        <div class="form-group">
+          <label class="form-label" for="teachSkills">
+            🎓 Skills I can teach
+          </label>
+          <textarea id="teachSkills" class="form-control" rows="3"
+            placeholder="Python, Java, DSA, Excel, Figma, Photography…"></textarea>
+          <div class="form-hint">Separate skills with commas. Be specific — "React" is better than "Coding".</div>
+          <div id="teachPreview" class="pills-row" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- LEARN SKILLS -->
+        <div class="form-group">
+          <label class="form-label" for="learnSkills">
+            📚 Skills I want to learn
+          </label>
+          <textarea id="learnSkills" class="form-control" rows="3"
+            placeholder="Public Speaking, SQL, UI Design, Video Editing…"></textarea>
+          <div class="form-hint">What do you wish you were better at?</div>
+          <div id="learnPreview" class="pills-row" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- BIO & AVAILABILITY -->
+        <div class="form-group">
+          <label class="form-label" for="bio">Short bio (optional)</label>
+          <textarea id="bio" class="form-control" rows="2"
+            placeholder="A sentence or two about yourself — your year, what you love, etc."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="availability">Availability</label>
+          <select id="availability" class="form-control">
+            <option value="BOTH">Both Weekdays &amp; Weekends</option>
+            <option value="WEEKDAYS">Weekdays Only</option>
+            <option value="WEEKENDS">Weekends Only</option>
+          </select>
+        </div>
+
+        <button id="submitBtn" type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:13px;">
+          Save &amp; Find Matches →
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('userName').textContent = getUser().name || '';
+
+    /** Parse comma-separated skills input into clean array */
+    function parseSkills(raw) {
+      return raw.split(',').map(s => s.trim()).filter(s => s.length > 0);
+    }
+
+    /** Re-render pill previews as user types */
+    function updatePillPreview(inputId, previewId, pillClass) {
+      const input   = document.getElementById(inputId);
+      const preview = document.getElementById(previewId);
+      input.addEventListener('input', () => {
+        const skills = parseSkills(input.value);
+        preview.innerHTML = skills
+          .map(s => `<span class="pill ${pillClass}">${s}</span>`)
+          .join('');
+      });
+    }
+
+    updatePillPreview('teachSkills', 'teachPreview', 'pill-indigo');
+    updatePillPreview('learnSkills',  'learnPreview',  'pill-green');
+
+    const form    = document.getElementById('skillForm');
+    const alertEl = document.getElementById('alert');
+    const submitBtn = document.getElementById('submitBtn');
+
+    function showAlert(msg, type = 'error') {
+      alertEl.textContent = msg;
+      alertEl.className = `alert alert-${type}`;
+      alertEl.style.display = 'block';
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertEl.style.display = 'none';
+
+      const teachSkills = parseSkills(document.getElementById('teachSkills').value);
+      const learnSkills = parseSkills(document.getElementById('learnSkills').value);
+
+      if (teachSkills.length === 0 && learnSkills.length === 0) {
+        showAlert('Please add at least one skill to teach or learn.');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving…';
+
+      // Save skills
+      const skillRes = await apiFetch('/api/profile/skills', {
+        method: 'POST',
+        body: JSON.stringify({ teachSkills, learnSkills }),
+      });
+
+      // Save bio + availability
+      const bio          = document.getElementById('bio').value.trim();
+      const availability = document.getElementById('availability').value;
+      await apiFetch('/api/profile/me', {
+        method: 'PUT',
+        body: JSON.stringify({ bio, availability }),
+      });
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Save & Find Matches →';
+
+      if (skillRes && skillRes.ok) {
+        window.location.href = 'matches.html';
+      } else {
+        showAlert(skillRes?.data?.error || 'Failed to save skills. Please try again.');
+      }
+    });
+  </script>
+</body>
+</html>
